@@ -56,6 +56,9 @@ namespace WebsocketTransport
         private readonly string taskingType;
         private readonly string userAgent;
         private readonly string domainFront;
+        private readonly Uri proxyUri;
+        private readonly string proxyUser;
+        private readonly string proxyPass;
         private readonly bool encryptedExchange;
         private readonly DateTimeOffset? killDate;
         private readonly JsonSerializer jsonSerializer = new JsonSerializer();
@@ -84,6 +87,17 @@ namespace WebsocketTransport
                 throw new ArgumentException("Unknown WebSocket tasking type: " + taskingType);
             userAgent = data["USER_AGENT"];
             domainFront = data["domain_front"];
+            if (data.TryGetValue("proxy_host", out string proxyHost) && !string.IsNullOrWhiteSpace(proxyHost))
+            {
+                proxyHost = proxyHost.Trim();
+                if (!proxyHost.Contains("://")) proxyHost = "http://" + proxyHost;
+                if (!Uri.TryCreate(proxyHost, UriKind.Absolute, out proxyUri) ||
+                    proxyUri.Scheme != Uri.UriSchemeHttp || proxyUri.AbsolutePath != "/" ||
+                    proxyUri.UserInfo.Length != 0 || proxyUri.Query.Length != 0 || proxyUri.Fragment.Length != 0)
+                    throw new ArgumentException("The proxy host must use http://host[:port].", "proxy_host");
+            }
+            data.TryGetValue("proxy_user", out proxyUser);
+            data.TryGetValue("proxy_pass", out proxyPass);
             encryptedExchange = data["encrypted_exchange_check"] == "T";
             if (encryptedExchange) rsa = agent.GetApi().NewRSAKeyPair(4096);
             string date = data["killdate"];
@@ -190,13 +204,20 @@ namespace WebsocketTransport
                 if (!string.IsNullOrEmpty(userAgent)) headers.Add(new KeyValuePair<string, string>("User-Agent", userAgent));
                 if (!string.IsNullOrEmpty(domainFront)) headers.Add(new KeyValuePair<string, string>("Host", domainFront));
                 socket.CustomHeaders = headers;
-                var proxy = WebRequest.GetSystemWebProxy();
-                var target = new Uri(endpoint);
-                var proxyUri = proxy.GetProxy(target);
-                if (proxyUri != null && proxyUri != target && !proxy.IsBypassed(target))
+                if (proxyUri != null)
                 {
-                    var credential = proxy.Credentials == null ? null : proxy.Credentials.GetCredential(proxyUri, "Basic");
-                    socket.SetProxy(proxyUri.AbsoluteUri, credential == null ? "" : credential.UserName, credential == null ? "" : credential.Password);
+                    socket.SetProxy(proxyUri.AbsoluteUri, proxyUser, proxyPass);
+                }
+                else
+                {
+                    var proxy = WebRequest.GetSystemWebProxy();
+                    var target = new Uri(endpoint);
+                    var systemProxyUri = proxy.GetProxy(target);
+                    if (systemProxyUri != null && systemProxyUri != target && !proxy.IsBypassed(target))
+                    {
+                        var credential = proxy.Credentials == null ? null : proxy.Credentials.GetCredential(systemProxyUri, "Basic");
+                        socket.SetProxy(systemProxyUri.AbsoluteUri, credential == null ? "" : credential.UserName, credential == null ? "" : credential.Password);
+                    }
                 }
                 var c = new Connection(socket);
                 connection = c;

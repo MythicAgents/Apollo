@@ -40,5 +40,11 @@ Perform encrypted key exchange with Mythic on check-in. Recommended to keep as T
 #### User Agent
 Provide a custom user agent used in the initial HTTP request in order to set up the websocket.
 
+#### Proxy Host
+HTTP forward proxy address, for example `http://proxy.company.com:8080`. Leave empty to use the system proxy settings. The callback can still use `wss://`.
+
+#### Proxy Username and Password
+Optional credentials for the configured proxy.
+
 #### Websockets Endpoint
 The endpoint used for the initial upgrading of the HTTP connection to websockets.

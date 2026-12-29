@@ -47,7 +47,6 @@ namespace HttpxTransport
         
         // Add missing features
         private string ProxyHost;
-        private int ProxyPort;
         private string ProxyUser;
         private string ProxyPass;
         private string DomainFront;
@@ -100,11 +99,6 @@ namespace HttpxTransport
             ProxyHost = GetValueOrDefault(data, "proxy_host", "");
 #if DEBUG
             DebugWriteLine($"[HttpxProfile] proxy_host = '{ProxyHost}'");
-#endif
-            
-            ProxyPort = GetIntValueOrDefault(data, "proxy_port", 0);
-#if DEBUG
-            DebugWriteLine($"[HttpxProfile] proxy_port = {ProxyPort}");
 #endif
             
             ProxyUser = GetValueOrDefault(data, "proxy_user", "");
@@ -520,11 +514,13 @@ namespace HttpxTransport
                 request.ReadWriteTimeout = TimeoutSeconds * 1000;
                 
                 // Configure proxy if needed
-                if (!string.IsNullOrEmpty(ProxyHost) && ProxyPort > 0)
+                if (!string.IsNullOrWhiteSpace(ProxyHost))
                 {
-                    request.Proxy = new WebProxy($"{ProxyHost}:{ProxyPort}");
+                    string proxyHost = ProxyHost.Trim();
+                    var proxyUri = new UriBuilder(proxyHost.Contains("://") ? proxyHost : "http://" + proxyHost);
+                    request.Proxy = new WebProxy(proxyUri.Uri);
                     
-                    if (!string.IsNullOrEmpty(ProxyUser) && !string.IsNullOrEmpty(ProxyPass))
+                    if (!string.IsNullOrEmpty(ProxyUser))
                     {
                         request.Proxy.Credentials = new NetworkCredential(ProxyUser, ProxyPass);
                     }

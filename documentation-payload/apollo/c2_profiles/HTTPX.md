@@ -47,17 +47,12 @@ The date at which the agent will stop calling back.
 **Default:** 365 days from build
 
 #### Raw C2 Config
-JSON configuration file defining malleable profile behavior. If not provided, uses default configuration.
+Inline JSON or TOML defining malleable profile behavior. Older versions of the profile use an uploaded configuration file.
 
 ### proxy_host
-Proxy server hostname or IP address for outbound connections.
+HTTP proxy address for outbound connections. Leave empty to use the system proxy settings.
 
-**Example:** `proxy.company.com`
-
-### proxy_port
-Proxy server port number.
-
-**Example:** `8080`
+**Example:** `proxy.company.com:8080`
 
 ### proxy_user
 Username for proxy authentication (if required).

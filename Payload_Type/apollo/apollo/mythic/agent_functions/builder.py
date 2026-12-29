@@ -85,7 +85,7 @@ def validate_httpx_config(config_data):
                     return f"Missing name for {method} variation location '{location}'. Message name is required when location is 'cookie', 'query', or 'header'."
 
         # Validate client transforms
-        client_transforms = client.get("transforms", [])
+        client_transforms = client.get("transforms") or []
         for transform in client_transforms:
             action = transform.get("action", "").lower()
             if action not in valid_actions:
@@ -101,7 +101,7 @@ def validate_httpx_config(config_data):
 
         # Validate server transforms
         server = variation.get("server", {})
-        server_transforms = server.get("transforms", [])
+        server_transforms = server.get("transforms") or []
         for transform in server_transforms:
             action = transform.get("action", "").lower()
             if action not in valid_actions:
@@ -140,7 +140,7 @@ class Apollo(PayloadType):
     supported_os = [
         SupportedOS.Windows
     ]
-    semver = "2.5.7"
+    semver = "2.5.8"
     wrapper = False
     wrapped_payloads = ["scarecrow_wrapper", "service_wrapper"]
     c2_profiles = ["http", "httpx", "smb", "tcp", "websocket", "azure_blob"]
@@ -397,46 +397,38 @@ class Apollo(PayloadType):
             profile = c2.get_c2profile()
             defines_profiles_upper.append(f"#define {profile['name'].upper()}")
 
-            # Initialize all parameters with empty strings as defaults to ensure placeholders are replaced
+            proxy_params = ("proxy_host", "proxy_user", "proxy_pass") if profile['name'] in ("httpx", "websocket") else ()
+            default_params = proxy_params
             if profile['name'] == 'httpx':
-                default_httpx_params = ['callback_interval', 'callback_jitter', 'callback_domains',
-                                        'domain_rotation', 'failover_threshold', 'encrypted_exchange_check',
-                                        'killdate', 'raw_c2_config', 'proxy_host', 'proxy_port',
-                                        'proxy_user', 'proxy_pass', 'domain_front', 'timeout']
-                for param in default_httpx_params:
-                    prefixed_key = f"{profile['name'].lower()}_{param}"
-                    if prefixed_key not in special_files_map.get("Config.cs", {}):
-                        special_files_map.setdefault("Config.cs", {})[prefixed_key] = ""
+                default_params += ('callback_interval', 'callback_jitter', 'callback_domains',
+                                   'domain_rotation', 'failover_threshold', 'encrypted_exchange_check',
+                                   'killdate', 'raw_c2_config', 'domain_front', 'timeout')
+            for param in default_params:
+                prefixed_key = f"{profile['name'].lower()}_{param}"
+                special_files_map["Config.cs"].setdefault(prefixed_key, "")
 
             for key, val in c2.get_parameters_dict().items():
                 prefixed_key = f"{profile['name'].lower()}_{key}"
 
-                # Check for raw_c2_config file parameter FIRST before other type checks
+                if key in proxy_params:
+                    # Preserve credentials literally when writing the C# string.
+                    special_files_map["Config.cs"][prefixed_key] = json.dumps(val or "")[1:-1]
+                    continue
+
                 if key == "raw_c2_config" and profile['name'] == "httpx":
-                    # Handle httpx raw_c2_config file parameter - REQUIRED for httpx profile
                     if not val or val == "":
                         resp.set_status(BuildStatus.Error)
-                        resp.build_stderr = "raw_c2_config is REQUIRED for httpx profile. Please upload a JSON or TOML configuration file."
+                        resp.build_stderr = "raw_c2_config is required for httpx. Supply a JSON or TOML configuration."
                         return resp
 
                     try:
-                        # Read configuration file contents
-                        response = await SendMythicRPCFileGetContent(MythicRPCFileGetContentMessage(val))
-
-                        if not response.Success:
-                            resp.set_status(BuildStatus.Error)
-                            resp.build_stderr = f"Error reading raw_c2_config file: {response.Error}"
-                            return resp
-
-                        raw_config_file_data = response.Content.decode('utf-8')
-
                         # Try parsing the content as JSON first
                         try:
-                            config_data = json.loads(raw_config_file_data)
+                            config_data = json.loads(val)
                         except json.JSONDecodeError:
                             # If JSON fails, try parsing as TOML
                             try:
-                                config_data = toml.loads(raw_config_file_data)
+                                config_data = toml.loads(val)
                             except Exception as toml_err:
                                 resp.set_status(BuildStatus.Error)
                                 resp.build_stderr = f"Failed to parse raw_c2_config as JSON or TOML: {toml_err}"

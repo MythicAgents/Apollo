@@ -112,6 +112,9 @@ namespace Apollo
                         { "domain_front", "websocket_domain_front_here" },
                         { "USER_AGENT", "websocket_USER_AGENT_here" },
                         { "killdate", "websocket_killdate_here" },
+                        { "proxy_host", "websocket_proxy_host_here" },
+                        { "proxy_user", "websocket_proxy_user_here" },
+                        { "proxy_pass", "websocket_proxy_pass_here" },
                         HTTP_ADDITIONAL_HEADERS_HERE
 #endif
                     }
@@ -222,7 +225,6 @@ namespace Apollo
                         { "killdate", "httpx_killdate_here" },
                         { "raw_c2_config", "httpx_raw_c2_config_here" },
                         { "proxy_host", "httpx_proxy_host_here" },
-                        { "proxy_port", "httpx_proxy_port_here" },
                         { "proxy_user", "httpx_proxy_user_here" },
                         { "proxy_pass", "httpx_proxy_pass_here" },
                         { "domain_front", "httpx_domain_front_here" },
